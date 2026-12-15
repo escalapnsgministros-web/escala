@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Disponibilidade — Ministros</title>
+<script src="config.js"></script>
+<style>
+  :root { --azul:#1F5C99; --azul-claro:#E8F0F9; --borda:#D8D8D8; --texto:#222; --suave:#666;
+          --vermelho:#EE3333; --vermelho-escuro:#C21F1F; --vermelho-claro:#FFDEDE; --verde:#1E7E34;
+          --verde-claro:#EEF8F0; --verde-borda:#CBE6D2; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  /* Toques rápidos: sem isto o celular lê dois toques seguidos como "zoom
+     por toque duplo" (ou como seleção de texto) e o segundo toque não chega
+     ao botão — era o "cliquei e não marcou". */
+  html, body, button { touch-action: manipulation; }
+  button { -webkit-user-select:none; user-select:none; }
+  body { margin:0; padding:0 16px 40px; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;
+         color:var(--texto); background:#fff; font-size:17px; line-height:1.45; }
+  .wrap { max-width:520px; margin:0 auto; }
+  header { padding:22px 0 14px; }
+  h1 { font-size:20px; margin:0 0 4px; font-weight:600; }
+  .sub { color:var(--suave); font-size:15px; margin:0; }
+  .passo { display:none; }
+  .passo.on { display:block; }
+  .pergunta { font-size:19px; margin:0 0 6px; }
+  .pergunta.solta { margin-bottom:18px; }
+  .pergunta.grande { font-size:22px; font-weight:700; }
+  .nao { display:inline-block; background:var(--vermelho); color:#fff; font-weight:800;
+         padding:0 10px; border-radius:6px; letter-spacing:.03em; }
+
+  .busca { width:100%; height:48px; font-size:17px; padding:0 14px; border:1px solid var(--borda);
+           border-radius:10px; margin-bottom:10px; font-family:inherit; }
+  .busca:disabled { background:#F6F6F6; color:#999; }
+  .lista { max-height:52vh; overflow-y:auto; border:1px solid var(--borda); border-radius:10px; }
+  .lista button { display:block; width:100%; text-align:left; padding:14px 16px; font-size:17px;
+                  background:#fff; border:0; border-bottom:1px solid #EEE; font-family:inherit; color:var(--texto); }
+  .lista button:last-child { border-bottom:0; }
+  .lista button:active { background:var(--azul-claro); }
+  .carregando { padding:14px 16px; color:var(--suave); font-size:16px; }
+
+  .texto { width:100%; font-size:17px; padding:12px 14px; border:1px solid var(--borda);
+           border-radius:10px; font-family:inherit; color:var(--texto); resize:vertical; }
+
+  .grade { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .cartao { padding:16px 10px; min-height:56px; font-size:16px; text-align:center; background:#fff;
+            border:1px solid var(--borda); border-radius:10px; font-family:inherit; color:var(--texto); }
+  .cartao.sel { background:var(--azul); border-color:var(--azul); color:#fff; font-weight:600; }
+  .cartao.larga { grid-column:1 / -1; }
+  /* Tela "dias que você pode": o marcado fica verde vivo com ✓, bem mais
+     forte que o verde claro da tela seguinte. A preferência continua azul. */
+  #cartoes .cartao.sel { background:#16A34A; border:2px solid #0E7A35; color:#fff; font-weight:800; }
+  #cartoes .cartao.sel::before { content:'✓ '; }
+
+  /* Sem nada marcado o dia fica verde forte: "este eu posso". */
+  .dia { border:2px solid #34A853; border-radius:10px; margin-bottom:8px; overflow:hidden;
+         background:#CDEFD6; }
+  .dia .cab { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%;
+              padding:14px 16px; font-size:17px; background:transparent; border:0;
+              font-family:inherit; color:#14532D; font-weight:600; text-align:left; }
+  .dia .cab .marca { font-size:22px; font-weight:800; color:#0E7A35; }
+  .dia .horas { display:flex; flex-wrap:wrap; gap:8px; padding:0 12px 12px; }
+  .dia .hora { flex:1 1 92px; padding:11px 8px; font-size:16px; text-align:center; background:#A7E3B7;
+               border:1px solid #34A853; border-radius:8px; font-family:inherit; color:#14532D; font-weight:600; }
+  .dia .hora.fora { background:var(--vermelho); border:2px solid var(--vermelho-escuro); color:#fff; font-weight:800; }
+
+  /* Só o dia inteiro fora fica vermelho. Com parte das missas marcadas a
+     caixa continua verde e só os horários marcados ficam vermelhos. */
+  .dia.fora { border:2px solid var(--vermelho); background:#fff; }
+  .dia.fora .cab { background:var(--vermelho); color:#fff; font-weight:800; }
+  .dia.fora .cab .marca { color:#fff; font-weight:800; }
+
+  /* Riscado: reforça que a pessoa NÃO vai servir naquele dia/missa. */
+  .dia.fora .cab span:first-child,
+  .dia .hora.fora { text-decoration:line-through; text-decoration-thickness:2px; }
+
+  /* Escala especial (Cadastro A22:A36): cinza apagado, com cadeado, sem
+     clique — ninguém é escalado nessas missas, então não há o que marcar. */
+  .dia.especial { border:1px dashed #D0D0D0; background:#F4F4F4; opacity:.6; }
+  .dia.especial .cab { color:#9E9E9E; font-weight:400; cursor:default; }
+  .dia.especial .cab .marca { font-size:18px; color:#9E9E9E; font-weight:400; }
+  .dia .cab .det { display:block; font-size:14px; font-weight:400; }
+  .dia.especial .cab .det { font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  /* Exposição do Santíssimo: cartão próprio, com o nome em destaque. */
+  .dia.exposicao .cab > span:first-child { font-weight:800; }
+  .dia .hora.especial { background:#ECECEC; border:1px dashed #D0D0D0; color:#A8A8A8; font-weight:400;
+                        cursor:default; line-height:1.25; opacity:.75; }
+  .tag-especial { display:inline-block; font-size:11px; font-weight:700; text-transform:uppercase;
+                  letter-spacing:.04em; color:#6E6E6E; background:#DCDCDC; border-radius:6px; padding:3px 7px; }
+  .dia .hora.especial .tag-especial { display:block; margin-top:4px; font-size:10px; background:transparent; padding:0; }
+
+  .destaque { background:var(--azul-claro); border-radius:10px; padding:20px 16px; margin:12px 0 4px;
+              text-align:center; font-size:22px; font-weight:600; }
+  .resumo { background:var(--azul-claro); border-radius:10px; padding:14px 16px; font-size:16px; margin:18px 0; }
+  .resumo .item { margin-bottom:10px; }
+  .resumo .item:last-child { margin-bottom:0; }
+  .resumo .rot { display:block; font-size:12px; text-transform:uppercase; letter-spacing:.05em;
+                 color:var(--suave); margin-bottom:2px; }
+  .aviso { background:#FFF3CD; border-radius:10px; padding:14px 16px; font-size:16px; margin:14px 0; }
+  .erro { background:#F8D7DA; border-radius:10px; padding:14px 16px; font-size:16px; margin:14px 0; }
+
+  .acoes { display:flex; gap:10px; margin-top:22px; }
+  .btn { flex:1; height:52px; font-size:17px; font-weight:600; border-radius:10px; border:0;
+         background:var(--azul); color:#fff; font-family:inherit; }
+  .btn.sec { background:#fff; color:var(--suave); border:1px solid var(--borda); font-weight:400; flex:0 0 96px; }
+  .btn:disabled { opacity:.45; }
+  .link { display:block; width:100%; margin-top:14px; padding:12px; background:none; border:0;
+          color:var(--suave); font-size:15px; text-decoration:underline; font-family:inherit; }
+  .fim { text-align:center; padding:48px 0; }
+  .fim .ok { width:56px; height:56px; line-height:56px; margin:0 auto 18px; border-radius:50%;
+             background:#E6F4EA; color:var(--verde); font-size:28px; }
+  .fim .ok.relogio { background:var(--azul-claro); color:var(--azul); }
+  .fim .titulo { font-size:19px; font-weight:600; margin:0 0 10px; }
+  .fim .detalhe { font-size:16px; color:var(--suave); margin:0; }
+  .fim.curto { padding:28px 0 8px; }
+  .ok-email { background:#E6F4EA; border-radius:10px; padding:14px 16px; font-size:15px; margin:14px 0; }
+  .aviso a, .ok-email a { color:var(--azul); font-weight:600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1 id="titulo">Disponibilidade</h1>
+    <p class="sub" id="subtitulo">Carregando as informações…</p>
+  </header>
+
+  <div id="erroGeral"></div>
+
+  <!-- ── 0. Nome ─────────────────────────────────────────── -->
+  <div class="passo on" id="p0">
+    <input class="busca" id="busca" placeholder="Carregando…" autocomplete="off" disabled>
+    <div class="lista" id="listaNomes">
+      <div class="carregando">Carregando a relação de ministros…</div>
+    </div>
+  </div>
+
+  <!-- ── Fora do período de respostas ────────────────────── -->
+  <div class="passo" id="pfechado">
+    <div class="fim">
+      <div class="ok relogio">🕒</div>
+      <p class="titulo" id="fechadoTitulo"></p>
+      <p class="detalhe" id="fechadoDetalhe"></p>
+    </div>
+  </div>
+
+  <!-- ── 0b. Conferência do nome ─────────────────────────── -->
+  <div class="passo" id="pconfirma">
+    <p class="pergunta">Confirme sua identificação</p>
+    <p class="sub" style="margin:0 0 4px;">A resposta será registrada em nome do ministro abaixo.</p>
+    <div class="destaque" id="nomeConfirma"></div>
+    <div class="acoes">
+      <button class="btn sec" onclick="irPara(0)">Voltar</button>
+      <button class="btn" onclick="confirmarNome()">Confirmar</button>
+    </div>
+  </div>
+
+  <!-- ── 1. Vai participar? ──────────────────────────────── -->
+  <div class="passo" id="p1">
+    <p class="pergunta solta">Você participará da escala deste mês?</p>
+    <button class="btn" style="width:100%; margin-bottom:10px;" onclick="responderParticipa(true)">Sim, estarei disponível</button>
+    <button class="btn sec" style="width:100%; flex:none;" onclick="responderParticipa(false)">Não estarei disponível neste mês</button>
+    <button class="link" onclick="irPara(0)">Não sou eu. Retornar à relação de nomes.</button>
+  </div>
+
+  <!-- ── 1b. Motivo da indisponibilidade ─────────────────── -->
+  <div class="passo" id="pmotivo">
+    <p class="pergunta">Informe o motivo da indisponibilidade</p>
+    <p class="sub" style="margin:0 0 16px;">Descreva brevemente por que não poderá servir neste mês.
+       Esta informação é encaminhada apenas ao coordenador da escala.</p>
+    <textarea class="texto" id="motivo" rows="4"
+              placeholder="Exemplo: estarei fora da cidade durante todo o mês."></textarea>
+    <div class="acoes">
+      <button class="btn sec" onclick="irPara(1)">Voltar</button>
+      <button class="btn" id="btnMotivo" onclick="enviar('btnMotivo')" disabled>Enviar</button>
+    </div>
+  </div>
+
+  <!-- ── 2. Dias da semana ───────────────────────────────── -->
+  <div class="passo" id="p2">
+    <p class="pergunta">Quais dias da semana você pode servir?</p>
+    <p class="sub" style="margin:0 0 16px;">Selecione todos os horários em que você tem disponibilidade habitual.</p>
+    <div class="grade" id="cartoes"></div>
+    <div class="acoes">
+      <button class="btn sec" onclick="irPara(1)">Voltar</button>
+      <button class="btn" id="btnPode" onclick="irDatas()">Continuar</button>
+    </div>
+  </div>
+
+  <!-- ── 3. Missas do mês indisponíveis ──────────────────── -->
+  <div class="passo" id="p3">
+    <p class="pergunta grande">Missas que você <span class="nao">NÃO</span> pode</p>
+    <p class="sub" style="margin:0 0 16px;">Toque para marcar. Pode todas? Só continue.</p>
+    <div id="datas"></div>
+    <div id="avisoDatas"></div>
+    <div class="acoes">
+      <button class="btn sec" onclick="irPara(2)">Voltar</button>
+      <button class="btn" id="btnDatas" onclick="irPreferencia()" disabled>Carregando…</button>
+    </div>
+  </div>
+
+  <!-- ── 4. Preferência ──────────────────────────────────── -->
+  <div class="passo" id="p4">
+    <p class="pergunta">Há alguma missa de sua preferência?</p>
+    <p class="sub" style="margin:0 0 16px;">Preenchimento opcional. A escala procurará alocá-lo nesta missa com maior frequência.</p>
+    <div class="grade" id="prefs"></div>
+    <div class="acoes">
+      <button class="btn sec" onclick="irPara(3)">Voltar</button>
+      <button class="btn" onclick="irConfirmar()">Continuar</button>
+    </div>
+  </div>
+
+  <!-- ── 5. Conferir e enviar ────────────────────────────── -->
+  <div class="passo" id="p5">
+    <p class="pergunta">Confira as informações antes de enviar</p>
+    <div id="resumo" style="margin:14px 0 0;"></div>
+    <div class="acoes">
+      <button class="btn sec" onclick="irPara(4)">Voltar</button>
+      <button class="btn" id="btnEnviar" onclick="enviar('btnEnviar')">Enviar</button>
+    </div>
+  </div>
+
+  <!-- ── 6. Fim ──────────────────────────────────────────── -->
+  <div class="passo" id="p6">
+    <div class="fim curto">
+      <div class="ok">✓</div>
+      <p style="font-size:18px; margin:0;" id="msgFim"></p>
+    </div>
+    <div id="avisoEmail"></div>
+    <p class="pergunta" id="tituloComprovante" style="margin-top:22px; display:none;">Sua resposta</p>
+    <div id="comprovante"></div>
+    <button class="link" onclick="novaResposta()">Registrar a resposta de outro ministro</button>
+  </div>
+
+</div>
+
+<script>
+var S = { nomes:[], opcoes:[], ref:'', nome:'', participa:true, motivo:'', ids:[], dias:[], fora:{}, pref:'' };
+
+// Tempo mínimo de permanência na tela de datas. O botão só libera depois
+// dele, para que ninguém passe adiante sem ler o que foi carregado.
+var ESPERA_MINIMA = 3;   // segundos
+
+var indiceEscolhido  = -1;
+var nomesCarregados  = false;
+var datasCarregadas  = false;
+var esperaCumprida   = false;
+var segundosRestantes = 0;
+var relogioEspera    = null;
+
+function el(id) { return document.getElementById(id); }
+function mostrarErro(txt) { el('erroGeral').innerHTML = '<div class="erro">' + escapar(txt) + '</div>'; }
+function limparErro() { el('erroGeral').innerHTML = ''; }
+
+// Os nomes vêm do Cadastro e são montados como HTML — um "&" ou "<"
+// no meio de um nome quebraria a lista inteira.
+function escapar(txt) {
+  return String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function irPara(n) {
+  limparErro();
+  var passos = document.querySelectorAll('.passo');
+  for (var i = 0; i < passos.length; i++) passos[i].className = 'passo';
+  el('p' + n).className = 'passo on';
+  window.scrollTo(0, 0);
+}
+
+// ── Carregamento inicial ──────────────────────────────────
+google.script.run
+  .withSuccessHandler(function (d) {
+    if (d.fechado) { mostrarFechado(d); return; }
+    S.nomes = d.nomes;
+    S.opcoes = d.opcoes;
+    S.ref = d.ref;
+    el('subtitulo').textContent = 'Escala de ' + d.nomeMes + ' de ' + d.ano;
+    nomesCarregados = true;
+    el('busca').disabled = false;
+    el('busca').placeholder = 'Digite seu nome para localizá-lo na relação';
+    desenharNomes('');
+  })
+  .withFailureHandler(function (e) {
+    el('subtitulo').textContent = '';
+    el('listaNomes').innerHTML = '';
+    mostrarErro((e && e.message) || 'Não foi possível carregar as informações. Comunique o coordenador da escala.');
+  })
+  .dispDadosIniciais();
+
+// ── Fora do período ───────────────────────────────────────
+function mostrarFechado(d) {
+  el('subtitulo').textContent = 'Escala de ' + d.nomeMes + ' de ' + d.ano;
+  if (d.fechado === 'antes') {
+    el('fechadoTitulo').textContent = 'O período para envio das disponibilidades ainda não começou.';
+    el('fechadoDetalhe').textContent = 'As respostas serão aceitas de ' + d.inicio + ' a ' + d.fim + '.';
+  } else {
+    el('fechadoTitulo').textContent = 'O período para envio das disponibilidades foi encerrado.';
+    el('fechadoDetalhe').textContent = 'As respostas foram aceitas até ' + d.fim +
+                                       '. Em caso de dúvida, comunique o coordenador da escala.';
+  }
+  irPara('fechado');
+}
+
+// ── 0. Nome ───────────────────────────────────────────────
+function desenharNomes(filtro) {
+  // Enquanto a relação não chega, a lista continua no estado de carregamento:
+  // uma lista vazia pareceria "nenhum ministro cadastrado".
+  if (!nomesCarregados) return;
+
+  var f = filtro.toLowerCase().trim();
+  var html = '';
+  for (var i = 0; i < S.nomes.length; i++) {
+    var n = S.nomes[i];
+    if (f && n.toLowerCase().indexOf(f) < 0) continue;
+    html += '<button onclick="escolherNome(' + i + ')">' + escapar(n) + '</button>';
+  }
+  el('listaNomes').innerHTML = html || '<div class="carregando">Nenhum nome corresponde à busca.</div>';
+}
+
+el('busca').addEventListener('input', function () { desenharNomes(this.value); });
+
+/**
+ * Toque num nome só abre a conferência — a lista é longa e um toque
+ * errado registraria a resposta no nome de outro ministro.
+ */
+function escolherNome(i) {
+  el('nomeConfirma').textContent = S.nomes[i];
+  indiceEscolhido = i;
+  irPara('confirma');
+}
+
+function confirmarNome() {
+  if (indiceEscolhido < 0) { irPara(0); return; }
+  S.nome = S.nomes[indiceEscolhido];
+  // Sempre do zero: nada vem marcado do mês anterior nem de um nome
+  // escolhido por engano antes deste.
+  S.ids = []; S.fora = {}; S.pref = ''; S.motivo = '';
+  el('motivo').value = '';
+  el('titulo').textContent = S.nome;
+  irPara(1);
+}
+
+function responderParticipa(v) {
+  S.participa = v;
+  if (!v) { conferirMotivo(); irPara('motivo'); return; }
+  desenharCartoes();
+  irPara(2);
+}
+
+// ── 1b. Motivo ────────────────────────────────────────────
+el('motivo').addEventListener('input', conferirMotivo);
+
+function conferirMotivo() {
+  S.motivo = el('motivo').value;
+  el('btnMotivo').disabled = S.motivo.trim().length < 5;
+}
+
+// ── 2. Dias da semana ─────────────────────────────────────
+function desenharCartoes() {
+  var html = '';
+  for (var i = 0; i < S.opcoes.length; i++) {
+    var o = S.opcoes[i];
+    var sel = S.ids.indexOf(o.id) >= 0 ? ' sel' : '';
+    var larga = o.id === 'dia27' ? ' larga' : '';
+    html += '<button class="cartao' + sel + larga + '" onclick="alternar(\'' + o.id + '\', this)">' + escapar(o.rotulo) + '</button>';
+  }
+  el('cartoes').innerHTML = html;
+  el('btnPode').disabled = S.ids.length === 0;
+}
+
+/**
+ * Troca só a cor do botão tocado, sem redesenhar a grade: recriar os botões
+ * entre um toque e outro fazia o toque seguinte, quando muito rápido, cair
+ * num botão que já não existia mais.
+ */
+function alternar(id, botao) {
+  var i = S.ids.indexOf(id);
+  if (i >= 0) { S.ids.splice(i, 1); if (S.pref === id) S.pref = ''; }
+  else S.ids.push(id);
+  if (!botao) { desenharCartoes(); return; }
+  var sel = S.ids.indexOf(id) >= 0;
+  botao.className = botao.className.replace(/\s*\bsel\b/g, '') + (sel ? ' sel' : '');
+  el('btnPode').disabled = S.ids.length === 0;
+}
+
+// ── 3. Dias do mês ────────────────────────────────────────
+function irDatas() {
+  if (S.ids.length === 0) return;
+
+  datasCarregadas = false;
+  el('datas').innerHTML = '<div class="carregando">Carregando as datas do mês…</div>';
+  el('avisoDatas').innerHTML = '';
+  irPara(3);
+  iniciarEspera();
+
+  google.script.run
+    .withSuccessHandler(function (r) {
+      S.dias = r.dias;
+      // Se a pessoa voltou e trocou os cartões, uma missa bloqueada antes pode
+      // não estar mais nesta lista. Ela sumiria da tela mas continuaria sendo
+      // enviada — some junto.
+      var validos = {};
+      S.dias.forEach(function (d) {
+        d.horas.forEach(function (h) {
+          if (estaFora(d.dia, h)) {
+            if (!validos[d.dia]) validos[d.dia] = {};
+            validos[d.dia][h] = true;
+          }
+        });
+      });
+      S.fora = validos;
+      datasCarregadas = true;
+      desenharDatas();
+    })
+    .withFailureHandler(function (e) {
+      el('datas').innerHTML = '';
+      mostrarErro((e && e.message) || 'Não foi possível carregar as datas. Tente novamente.');
+    })
+    .dispPrevia(S.ids);
+}
+
+/**
+ * S.fora guarda missa a missa: S.fora[13] = { '8h': true }. Um dia só está
+ * inteiramente fora quando todos os horários DELE — os que a pessoa poderia
+ * servir, não os do calendário — estão marcados.
+ */
+function estaFora(dia, hora) {
+  return !!(S.fora[dia] && S.fora[dia][hora]);
+}
+
+function horasForaDoDia(d) {
+  return d.horas.filter(function (h) { return estaFora(d.dia, h); });
+}
+
+/**
+ * A exposição do Santíssimo (dia 27 às 14h) aparece sempre num cartão só
+ * dela, com o nome escrito, separada da missa do mesmo dia. Por isso a tela
+ * desenha "cartões" 
