@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Cadastro de e-mail — Ministros</title>
+<script src="config.js"></script>
+<style>
+  :root { --azul:#1F5C99; --azul-claro:#E8F0F9; --borda:#D8D8D8; --texto:#222; --suave:#666; --verde:#1E7E34; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body, button { touch-action: manipulation; }
+  button { -webkit-user-select:none; user-select:none; }
+  body { margin:0; padding:0 16px 40px; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;
+         color:var(--texto); background:#fff; font-size:17px; line-height:1.45; }
+  .wrap { max-width:520px; margin:0 auto; }
+  header { padding:22px 0 14px; }
+  h1 { font-size:20px; margin:0 0 4px; font-weight:600; }
+  .sub { color:var(--suave); font-size:15px; margin:0; }
+  .passo { display:none; }
+  .passo.on { display:block; }
+  .pergunta { font-size:19px; margin:0 0 6px; }
+
+  .busca, .campo { width:100%; height:48px; font-size:17px; padding:0 14px; border:1px solid var(--borda);
+                   border-radius:10px; margin-bottom:10px; font-family:inherit; color:var(--texto); }
+  .busca:disabled { background:#F6F6F6; color:#999; }
+  .lista { max-height:52vh; overflow-y:auto; border:1px solid var(--borda); border-radius:10px; }
+  .lista button { display:block; width:100%; text-align:left; padding:14px 16px; font-size:17px;
+                  background:#fff; border:0; border-bottom:1px solid #EEE; font-family:inherit; color:var(--texto); }
+  .lista button:last-child { border-bottom:0; }
+  .lista button:active { background:var(--azul-claro); }
+  .carregando { padding:14px 16px; color:var(--suave); font-size:16px; }
+
+  .destaque { background:var(--azul-claro); border-radius:10px; padding:20px 16px; margin:12px 0 18px;
+              text-align:center; font-size:22px; font-weight:600; }
+  .resumo { background:var(--azul-claro); border-radius:10px; padding:14px 16px; font-size:17px; margin:14px 0; }
+  .resumo .item { margin-bottom:12px; word-break:break-all; }
+  .resumo .item:last-child { margin-bottom:0; }
+  .resumo .rot { display:block; font-size:12px; text-transform:uppercase; letter-spacing:.05em;
+                 color:var(--suave); margin-bottom:2px; word-break:normal; }
+  .resumo .valor { font-size:19px; font-weight:600; }
+  .aviso { background:#FFF3CD; border-radius:10px; padding:14px 16px; font-size:16px; margin:14px 0; }
+  .erro { background:#F8D7DA; border-radius:10px; padding:14px 16px; font-size:16px; margin:14px 0; }
+
+  .acoes { display:flex; gap:10px; margin-top:22px; }
+  .btn { flex:1; height:52px; font-size:17px; font-weight:600; border-radius:10px; border:0;
+         background:var(--azul); color:#fff; font-family:inherit; }
+  .btn.sec { background:#fff; color:var(--suave); border:1px solid var(--borda); font-weight:400; flex:0 0 110px; }
+  .btn:disabled { opacity:.45; }
+  .link { display:block; width:100%; margin-top:14px; padding:12px; background:none; border:0;
+          color:var(--suave); font-size:15px; text-decoration:underline; font-family:inherit; }
+  .fim { text-align:center; padding:40px 0; }
+  .fim .ok { width:56px; height:56px; line-height:56px; margin:0 auto 18px; border-radius:50%;
+             background:#E6F4EA; color:var(--verde); font-size:28px; }
+  .fim .titulo { font-size:19px; font-weight:600; margin:0 0 10px; }
+  .fim .detalhe { font-size:16px; color:var(--suave); margin:0 0 6px; word-break:break-word; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1 id="titulo">Cadastro de e-mail</h1>
+    <p class="sub" id="subtitulo">Para receber o comprovante das suas respostas de disponibilidade.</p>
+  </header>
+
+  <div id="erroGeral"></div>
+
+  <!-- ── 0. Nome ─────────────────────────────────────────── -->
+  <div class="passo on" id="e0">
+    <input class="busca" id="busca" placeholder="Carregando…" autocomplete="off" disabled>
+    <div class="lista" id="listaNomes">
+      <div class="carregando">Carregando a relação de ministros…</div>
+    </div>
+  </div>
+
+  <!-- ── 1. E-mail ───────────────────────────────────────── -->
+  <div class="passo" id="e1">
+    <p class="pergunta">Qual é o seu e-mail?</p>
+    <div class="destaque" id="nomeEscolhido"></div>
+    <input class="campo" id="email" type="email" inputmode="email" autocomplete="email"
+           autocapitalize="off" spellcheck="false" placeholder="seuemail@exemplo.com">
+    <div id="avisoEmail"></div>
+    <div class="acoes">
+      <button class="btn sec" onclick="irPara(0)">Voltar</button>
+      <button class="btn" id="btnContinuar" onclick="irConferir()" disabled>Continuar</button>
+    </div>
+  </div>
+
+  <!-- ── 2. Conferir ─────────────────────────────────────── -->
+  <div class="passo" id="e2">
+    <p class="pergunta">Confira seus dados</p>
+    <p class="sub" style="margin:0 0 4px;">O comprovante será enviado para o e-mail abaixo. Ele está correto?</p>
+    <div class="resumo">
+      <div class="item"><span class="rot">Nome</span><span class="valor" id="confNome"></span></div>
+      <div class="item"><span class="rot">E-mail</span><span class="valor" id="confEmail"></span></div>
+    </div>
+    <div class="acoes">
+      <button class="btn sec" onclick="irPara(1)">Corrigir</button>
+      <button class="btn" id="btnCadastrar" onclick="cadastrar()">Está correto</button>
+    </div>
+  </div>
+
+  <!-- ── 3. Fim ──────────────────────────────────────────── -->
+  <div class="passo" id="e3">
+    <div class="fim">
+      <div class="ok">✓</div>
+      <p class="titulo" id="fimTitulo"></p>
+      <p class="detalhe" id="fimDetalhe"></p>
+      <button class="link" onclick="novoCadastro()">Cadastrar o e-mail de outro ministro</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+var S = { nomes:[], nome:'', email:'' };
+var nomesCarregados = false;
+
+function el(id) { return document.getElementById(id); }
+function escapar(txt) {
+  return String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function mostrarErro(txt) { el('erroGeral').innerHTML = '<div class="erro">' + escapar(txt) + '</div>'; }
+function limparErro() { el('erroGeral').innerHTML = ''; }
+
+function irPara(n) {
+  limparErro();
+  var passos = document.querySelectorAll('.passo');
+  for (var i = 0; i < passos.length; i++) passos[i].className = 'passo';
+  el('e' + n).className = 'passo on';
+  window.scrollTo(0, 0);
+}
+
+// ── Carregamento ──────────────────────────────────────────
+google.script.run
+  .withSuccessHandler(function (d) {
+    S.nomes = d.nomes;
+    nomesCarregados = true;
+    el('busca').disabled = false;
+    el('busca').placeholder = 'Digite seu nome para localizá-lo na relação';
+    desenharNomes('');
+  })
+  .withFailureHandler(function (e) {
+    el('listaNomes').innerHTML = '';
+    mostrarErro((e && e.message) || 'Não foi possível carregar as informações. Comunique o coordenador da escala.');
+  })
+  .emailDadosIniciais();
+
+// ── 0. Nome ───────────────────────────────────────────────
+function desenharNomes(filtro) {
+  if (!nomesCarregados) return;
+  var f = filtro.toLowerCase().trim();
+  var html = '';
+  for (var i = 0; i < S.nomes.length; i++) {
+    var n = S.nomes[i];
+    if (f && n.toLowerCase().indexOf(f) < 0) continue;
+    html += '<button onclick="escolherNome(' + i + ')">' + escapar(n) + '</button>';
+  }
+  el('listaNomes').innerHTML = html || '<div class="carregando">Nenhum nome corresponde à busca.</div>';
+}
+
+el('busca').addEventListener('input', function () { desenharNomes(this.value); });
+
+function escolherNome(i) {
+  S.nome = S.nomes[i];
+  el('nomeEscolhido').textContent = S.nome;
+  el('titulo').textContent = S.nome;
+  conferirEmail();
+  irPara(1);
+}
+
+// ── 1. E-mail ─────────────────────────────────────────────
+// Mesma regra do servidor (emailValido_ no Email.gs).
+function emailValido(v) {
+  return /^[^\s@,;<>()]+@[^\s@,;<>()]+\.[^\s@,;<>()]{2,}$/.test(v);
+}
+
+function conferirEmail() {
+  S.email = el('email').value.trim().toLowerCase();
+  el('btnContinuar').disabled = !emailValido(S.email);
+}
+
+el('email').addEventListener('input', conferirEmail);
+el('email').addEventListener('keydown', function (ev) {
+  if (ev.key === 'Enter' && !el('btnContinuar').disabled) irConferir();
+});
+
+function irConferir() {
+  conferirEmail();
+  if (!emailValido(S.email)) return;
+  el('confNome').textContent = S.nome;
+  el('confEmail').textContent = S.email;
+  irPara(2);
+}
+
+// ── 2. Cadastrar ──────────────────────────────────────────
+function cadastrar() {
+  limparErro();
+  var botao = el('btnCadastrar');
+  botao.disabled = true;
+  botao.textContent = 'Cadastrando…';
+
+  google.script.run
+    .withSuccessHandler(function (r) {
+      botao.disabled = false;
+      botao.textContent = 'Está correto';
+      el('fimTitulo').textContent = r.atualizado ? 'E-mail atualizado com sucesso!' : 'E-mail cadastrado com sucesso!';
+      el('fimDetalhe').textContent = r.enviado
+        ? 'Enviamos uma mensagem de confirmação para ' + r.email + '. Se não a encontrar, verifique a caixa de spam.'
+        : 'O cadastro foi feito, mas não foi possível enviar a mensagem de confirmação agora.';
+      irPara(3);
+    })
+    .withFailureHandler(function (e) {
+      botao.disabled = false;
+      botao.textContent = 'Está correto';
+      mostrarErro((e && e.message) || 'Não foi possível cadastrar o e-mail. Tente novamente.');
+    })
+    .emailCadastrar({ nome: S.nome, email: S.email });
+}
+
+function novoCadastro() {
+  S.nome = ''; S.email = '';
+  el('email').value = '';
+  el('busca').value = '';
+  el('titulo').textContent = 'Cadastro de e-mail';
+  desenharNomes('');
+  irPara(0);
+}
+</script>
+</body>
+</html>
